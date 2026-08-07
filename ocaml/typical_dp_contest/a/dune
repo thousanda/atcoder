@@ -1,0 +1,8 @@
+; AtCoder のジャッジ (2025/10) で使えるライブラリを全部リンクしておく。
+; -warn-error -a: 未使用変数などの警告をエラーにしない (競プロでは書きかけが普通なので)。
+; -O2: flambda の最適化 (ジャッジのコンパイルコマンドと同じ)。
+(executable
+ (name main)
+ (libraries str num zarith threads.posix containers core iter batteries)
+ (flags (:standard -warn-error -a))
+ (ocamlopt_flags (:standard -O2)))
