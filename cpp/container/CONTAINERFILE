@@ -38,8 +38,10 @@ RUN ARCH="$(uname -m)" \
     && ln -s "/opt/nvim-linux-${NVIM_ARCH}/bin/nvim" /usr/local/bin/nvim \
     && rm /tmp/nvim.tar.gz
 
-# online-judge-tools
-RUN pip3 install --break-system-packages online-judge-tools
+# online-judge-tools + aclogin
+# AtCoder の Cloudflare Turnstile 導入 (2025/04) 以降、oj/acc のパスワードログインは
+# 使えない。aclogin でブラウザのセッション cookie を oj と acc に移植する。
+RUN pip3 install --break-system-packages online-judge-tools aclogin
 
 # atcoder-cli
 RUN npm install -g atcoder-cli

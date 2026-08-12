@@ -6,7 +6,7 @@ C++でAtCoderを解くためのコンテナ環境。コンパイラ、Neovim、A
 
 - **C++ツールチェイン**: GCC (g++), GDB, C++20
 - **エディタ**: Neovim + LSP (clangd) + 補完 + シンタックスハイライト
-- **AtCoderツール**: online-judge-tools (oj), atcoder-cli (acc)
+- **AtCoderツール**: online-judge-tools (oj), atcoder-cli (acc), aclogin
 
 ## ビルドと起動
 
@@ -55,11 +55,20 @@ atcoder-cli (acc) を使うと、コンテストの全問題ディレクトリ�
 
 ログイン状態とテンプレートはホスト側 (`~/.local/share/atcoder-cpp/`) に永続化されるので、設定は一度だけでよい。
 
+AtCoder が Cloudflare Turnstile を導入した (2025/04) ため、`acc login` / `oj login` の
+パスワードログインは失敗する。代わりに aclogin でブラウザのセッションを移植する:
+
+1. ブラウザで atcoder.jp にログインする
+2. 開発者ツール → Application → Cookies → `https://atcoder.jp` → `REVEL_SESSION` の値をコピーする
+3. コンテナ内で以下を実行する
+
 ```bash
-acc login                          # AtCoder にログイン
-oj login https://atcoder.jp/       # oj 側のログイン (取得・提出用)
+aclogin                            # プロンプトに REVEL_SESSION を貼ると oj と acc の両方に書き込まれる
 acc config default-template cpp    # main.cpp の雛形を自動配置する
 ```
+
+セッションは半年程度有効。ブラウザ側でログアウトすると無効になるので注意
+(切れたら aclogin をやり直す)。
 
 ### 普段の流れ
 
