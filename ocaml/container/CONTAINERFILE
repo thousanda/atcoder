@@ -1,0 +1,99 @@
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV LANG=C.UTF-8
+ENV TERM=xterm-256color
+
+# Build tools + development tools
+# Note: Neovim is installed from the official release below, not apt.
+# Ubuntu's apt ships an old (0.9) Neovim that nvim-lspconfig no longer supports.
+# m4 / pkg-config / libgmp-dev are build dependencies of opam packages (zarith etc.).
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    m4 \
+    pkg-config \
+    libgmp-dev \
+    opam \
+    python3 \
+    python3-pip \
+    python3-venv \
+    nodejs \
+    npm \
+    git \
+    curl \
+    unzip \
+    ripgrep \
+    fd-find \
+    && rm -rf /var/lib/apt/lists/*
+
+# Neovim (official release, 0.11+ required by nvim-lspconfig)
+ARG NVIM_VERSION=v0.12.3
+RUN ARCH="$(uname -m)" \
+    && case "$ARCH" in \
+         x86_64)        NVIM_ARCH=x86_64 ;; \
+         aarch64|arm64) NVIM_ARCH=arm64 ;; \
+         *) echo "unsupported arch: $ARCH" >&2; exit 1 ;; \
+       esac \
+    && curl -fL "https://github.com/neovim/neovim/releases/download/${NVIM_VERSION}/nvim-linux-${NVIM_ARCH}.tar.gz" \
+         -o /tmp/nvim.tar.gz \
+    && tar -C /opt -xzf /tmp/nvim.tar.gz \
+    && ln -s "/opt/nvim-linux-${NVIM_ARCH}/bin/nvim" /usr/local/bin/nvim \
+    && rm /tmp/nvim.tar.gz
+
+# OCaml toolchain via opam. AtCoder's judge (2025/10) is OCaml 5.3.0 with flambda,
+# so build the same compiler variant. This step compiles the compiler from source
+# and takes a while (10-20 min).
+RUN opam init --bare -y --disable-sandboxing \
+    && opam switch create default ocaml-variants.5.3.0+options ocaml-option-flambda -y
+
+# Libraries pinned to the versions on the judge (2025/10 language list), so code
+# that compiles here also compiles there. Plus development tools (dune, LSP,
+# formatter, REPL), which are unpinned.
+RUN opam install -y \
+    dune \
+    ocamlfind \
+    num.1.6 \
+    zarith.1.14 \
+    containers.3.16 \
+    core.v0.17.1 \
+    iter.1.9 \
+    batteries.3.9.0 \
+    ocaml-lsp-server \
+    ocamlformat \
+    utop \
+    && opam clean -a -c
+
+# Make the switch's binaries available without `eval $(opam env)`
+# (headless nvim below and non-interactive shells need this).
+ENV PATH=/root/.opam/default/bin:$PATH
+
+# online-judge-tools + aclogin
+# AtCoder の Cloudflare Turnstile 導入 (2025/04) 以降、oj/acc のパスワードログインは
+# 使えない。aclogin でブラウザのセッション cookie を oj と acc に移植する。
+RUN pip3 install --break-system-packages online-judge-tools aclogin
+
+# atcoder-cli
+RUN npm install -g atcoder-cli
+
+# Neovim config
+COPY config/nvim /root/.config/nvim
+
+# Install Neovim plugins at build time. This also compiles the treesitter
+# parsers via the config's `ensure_installed` (build-essential provides the C
+# compiler). Tolerate the cosmetic non-zero exit headless mode can return, but
+# fail the build if the plugins were not actually cloned.
+RUN nvim --headless "+Lazy! sync" "+qa!" || true \
+    && test -d /root/.local/share/nvim/lazy/nvim-lspconfig \
+    && test -d /root/.local/share/nvim/lazy/nvim-treesitter \
+    && test -d /root/.local/share/nvim/lazy/nvim-cmp
+
+# Problem-directory template (dune project + main.ml). `mlinit` in bashrc.sh
+# copies these into the current directory; acc uses its own copy seeded by run.sh.
+COPY acc-template /opt/atcoder-template
+
+# Shell config: aliases / editor env / competitive-programming helpers
+COPY shell/bashrc.sh /etc/atcoder-bashrc.sh
+RUN printf '\nsource /etc/atcoder-bashrc.sh\n' >> /root/.bashrc
+
+WORKDIR /work
+CMD ["bash"]

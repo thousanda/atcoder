@@ -1,0 +1,6 @@
+{
+  "task": {
+    "program": ["main.ml", "dune", "dune-project", ".ocamlformat"],
+    "submit": "main.ml"
+  }
+}
