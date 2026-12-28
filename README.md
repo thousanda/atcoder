@@ -6,6 +6,7 @@ https://atcoder.jp/users/Thousanda
 ## Languages
 - Python `python/`
 - Haskell `haskell/`
+- C++ `cpp/`
 - OCaml `ocaml/`
 
 ## Links

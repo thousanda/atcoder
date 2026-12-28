@@ -1,0 +1,6 @@
+#!/bin/bash
+# 解答をソースと同じディレクトリにコンパイルする。clangdと設定がずれないようにフラグを共有する。
+set -euo pipefail
+
+src="${1:-main.cpp}"
+exec g++ @/work/compile_flags.txt -o "${src%.*}" "$src"

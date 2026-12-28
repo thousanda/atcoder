@@ -1,0 +1,16 @@
+#!/bin/bash
+# 解答をコンパイルし、ソースと同じディレクトリにあるサンプルでテストする。
+set -euo pipefail
+
+src="${1:-main.cpp}"
+cxx "$src"
+cd "$(dirname "$src")"
+
+# 既存の解答にtests/がある場合も扱えるようにし、両方あるときはojの標準を優先する。
+dir=test
+if [[ ! -d test && -d tests ]]; then
+    dir=tests
+fi
+
+program="$(basename "${src%.*}")"
+exec oj t -c "$(printf '%q' "./$program")" -d "$dir"
