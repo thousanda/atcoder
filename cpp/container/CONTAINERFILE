@@ -7,21 +7,17 @@ ENV TERM=xterm-256color
 # C++ toolchain + development tools
 # Note: Neovim is installed from the official release below, not apt.
 # Ubuntu's apt ships an old (0.9) Neovim that nvim-lspconfig no longer supports.
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
     build-essential \
-    g++ \
     gdb \
     clangd \
-    python3 \
-    python3-pip \
+    time \
     python3-venv \
-    nodejs \
-    npm \
     git \
     curl \
     unzip \
     ripgrep \
-    fd-find \
     && rm -rf /var/lib/apt/lists/*
 
 # Neovim (official release, 0.11+ required by nvim-lspconfig)
@@ -38,27 +34,25 @@ RUN ARCH="$(uname -m)" \
     && ln -s "/opt/nvim-linux-${NVIM_ARCH}/bin/nvim" /usr/local/bin/nvim \
     && rm /tmp/nvim.tar.gz
 
-# online-judge-tools + aclogin
-# AtCoder の Cloudflare Turnstile 導入 (2025/04) 以降、oj/acc のパスワードログインは
-# 使えない。aclogin でブラウザのセッション cookie を oj と acc に移植する。
-RUN pip3 install --break-system-packages online-judge-tools aclogin
-
-# atcoder-cli
-RUN npm install -g atcoder-cli
+# サンプルの取得とテストだけに使うojをUbuntuのシステムPythonから分離する。
+# ojが参照するdistutilsはPython 3.12の標準ライブラリから削除されたため、setuptoolsで補う。
+RUN python3 -m venv /opt/oj \
+    && /opt/oj/bin/pip install --no-cache-dir setuptools online-judge-tools \
+    && ln -s /opt/oj/bin/oj /usr/local/bin/oj \
+    && oj --help > /dev/null
 
 # Neovim config
 COPY config/nvim /root/.config/nvim
 
-# Install Neovim plugins at build time. This also compiles the treesitter
-# parsers via the config's `ensure_installed` (build-essential provides the C
-# compiler). Tolerate the cosmetic non-zero exit headless mode can return, but
-# fail the build if the plugins were not actually cloned.
-RUN nvim --headless "+Lazy! sync" "+qa!" || true \
+# 非同期のインストールはNeovimの終了時に中断されるため、ビルド中にパーサーのコンパイル完了まで待つ。
+RUN nvim --headless "+Lazy! sync" "+qa!" \
     && test -d /root/.local/share/nvim/lazy/nvim-lspconfig \
-    && test -d /root/.local/share/nvim/lazy/nvim-treesitter \
-    && test -d /root/.local/share/nvim/lazy/nvim-cmp
+    && test -d /root/.local/share/nvim/lazy/nvim-cmp \
+    && nvim --headless "+TSInstallSync! cpp c lua" "+qa!" \
+    && test -s /root/.local/share/nvim/lazy/nvim-treesitter/parser/cpp.so
 
 # Shell config: aliases / editor env / competitive-programming helpers
+COPY bin/ /usr/local/bin/
 COPY shell/bashrc.sh /etc/atcoder-bashrc.sh
 RUN printf '\nsource /etc/atcoder-bashrc.sh\n' >> /root/.bashrc
 

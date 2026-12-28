@@ -13,7 +13,6 @@ alias sl='ls'
 alias ..='cd ../'
 alias ...='cd ../../'
 alias ....='cd ../../../'
-alias cdgitroot='cd "$(git rev-parse --show-toplevel)"'
 
 # ファイル操作 (上書き・削除前に確認)
 alias cp='cp -i'
@@ -27,26 +26,6 @@ alias grep='grep --color=auto'
 # エディタ
 export EDITOR=nvim
 export VISUAL=nvim
-
-# ---- 競プロ用ヘルパー ----
-# コンパイルフラグは compile_flags.txt (clangd 用) と揃える。
-CPP_STD=c++20
-
-# cxx [src.cpp]   省略時は main.cpp。 ./<拡張子を除いた名前> にコンパイルする。
-cxx() {
-    local src="${1:-main.cpp}"
-    g++ -std="$CPP_STD" -O2 -Wall -Wextra -o "${src%.*}" "$src"
-}
-
-# ojt [src.cpp]   コンパイルしてから oj でサンプルテストを回す。
-# テストの置き場所は oj d なら test/、acc new なら tests/ なので両対応。
-ojt() {
-    local src="${1:-main.cpp}"
-    cxx "$src" || return
-    local dir=test
-    [ -d test ] || { [ -d tests ] && dir=tests; }
-    oj t -c "./${src%.*}" -d "$dir"
-}
 
 # ojd <url>   サンプルケースを test/ にダウンロードする。
 alias ojd='oj d'

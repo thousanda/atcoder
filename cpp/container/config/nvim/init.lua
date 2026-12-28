@@ -109,10 +109,8 @@ require("lazy").setup({
     -- Pin to master: the rewritten `main` branch drops the classic
     -- `nvim-treesitter.configs` API and the `:TSInstallSync` command.
     branch = "master",
-    build = ":TSUpdate",
     config = function()
       require("nvim-treesitter.configs").setup({
-        ensure_installed = { "cpp", "c", "lua" },
         highlight = { enable = true },
         indent = { enable = true },
       })
@@ -129,13 +127,6 @@ require("lazy").setup({
     },
   },
 
-  {
-    "lewis6991/gitsigns.nvim",
-    config = function()
-      require("gitsigns").setup()
-    end,
-  },
-
   { "windwp/nvim-autopairs", event = "InsertEnter", config = true },
 
   {
@@ -148,12 +139,42 @@ require("lazy").setup({
   },
 })
 
--- Competitive programming keymaps
-vim.keymap.set("n", "<leader>cc", "<cmd>!g++ -std=c++20 -O2 -Wall -Wextra -o %:r %<CR>",
+-- Neovimの起動場所にかかわらず、編集中の解答と同じディレクトリにサンプルを取得する。
+local function download_samples()
+  local source = vim.api.nvim_buf_get_name(0)
+  if source == "" or vim.bo.buftype ~= "" then
+    vim.notify("先に解答ファイルを開いてください", vim.log.levels.WARN)
+    return
+  end
+
+  vim.ui.input({ prompt = "AtCoderの問題URLを入力 > " }, function(input)
+    local url = vim.trim(input or "")
+    if url == "" then
+      return
+    end
+    if not url:match("^https://atcoder%.jp/contests/[%w_%-]+/tasks/[%w_%-]+") then
+      vim.notify("AtCoderの問題URLを確認してください", vim.log.levels.WARN)
+      return
+    end
+
+    -- URLに含まれる記号をシェルに解釈させないように引数を分けて渡す。
+    local dir = vim.fs.dirname(source)
+    local result = vim.system({ "oj", "d", url }, { cwd = dir, text = true }):wait()
+    if result.code ~= 0 then
+      vim.notify(result.stderr .. result.stdout, vim.log.levels.ERROR)
+      return
+    end
+    vim.notify("サンプルを保存しました " .. dir .. "/test/")
+  end)
+end
+
+-- コンパイルとテストにはシェルと同じコマンドを使う。
+vim.keymap.set("n", "<leader>cd", download_samples, { desc = "Download samples" })
+vim.keymap.set("n", "<leader>cc", "<cmd>!cxx %:p:S<CR>",
   { desc = "Compile" })
-vim.keymap.set("n", "<leader>cr", "<cmd>terminal ./%:r<CR>",
+vim.keymap.set("n", "<leader>cr", "<cmd>terminal %:p:r:S<CR>",
   { desc = "Run" })
-vim.keymap.set("n", "<leader>ct", "<cmd>!g++ -std=c++20 -O2 -Wall -Wextra -o %:r % && oj t -c ./%:r<CR>",
+vim.keymap.set("n", "<leader>ct", "<cmd>!ojt %:p:S<CR>",
   { desc = "Compile & test with oj" })
 
 -- LSP keymaps (on attach)

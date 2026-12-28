@@ -5,13 +5,7 @@ CONTAINER_DIR="$(cd "$(dirname "$0")" && pwd)"
 CPP_DIR="$(dirname "$CONTAINER_DIR")"
 IMAGE_NAME="atcoder-cpp"
 
-# Persisted state (oj/acc login sessions and acc config). Kept OUTSIDE the repo
-# because it holds session cookies; mounted into the container so logins and the
-# acc template survive the --rm container.
-STATE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/atcoder-cpp"
-ACC_STATE="$STATE_DIR/acc"   # -> container ~/.config/atcoder-cli-nodejs
-OJ_STATE="$STATE_DIR/oj"     # -> container ~/.local/share/online-judge-tools
-
+# 明示的な指定がなければ、利用可能なコンテナランタイムを順に探す。
 detect_runtime() {
     for cmd in docker podman container; do
         if command -v "$cmd" &>/dev/null; then
@@ -23,6 +17,7 @@ detect_runtime() {
     exit 1
 }
 
+# コマンドと引数の使い方を表示して終了する。
 usage() {
     cat <<EOF
 Usage: $0 [--runtime <docker|podman|container>] <command> [args]
@@ -73,12 +68,14 @@ fi
 
 RUNTIME="${RUNTIME:-$(detect_runtime)}"
 
+# buildとrebuildで共通のイメージをビルドする。
 cmd_build() {
     # $1: optional extra build flag (e.g. --no-cache)
     echo "Building image with $RUNTIME..."
     $RUNTIME build ${1:+"$1"} -t "$IMAGE_NAME" -f "$CONTAINER_DIR/CONTAINERFILE" "$CONTAINER_DIR"
 }
 
+# 解答とサンプルをホストに残すため、cpp/をマウントしてシェルを起動する。
 cmd_bash() {
     if ! $RUNTIME image inspect "$IMAGE_NAME" &>/dev/null; then
         echo "Image not found. Building..."
@@ -91,17 +88,8 @@ cmd_bash() {
         workdir="/work/$1"
     fi
 
-    # Persist login sessions / acc config across runs, and seed the acc template
-    # (named "cpp") on first use so `acc new` can scaffold main.cpp.
-    mkdir -p "$ACC_STATE" "$OJ_STATE"
-    if [[ ! -e "$ACC_STATE/cpp" ]]; then
-        cp -R "$CONTAINER_DIR/acc-template" "$ACC_STATE/cpp"
-    fi
-
     $RUNTIME run -it --rm \
         -v "$CPP_DIR:/work" \
-        -v "$ACC_STATE:/root/.config/atcoder-cli-nodejs" \
-        -v "$OJ_STATE:/root/.local/share/online-judge-tools" \
         -w "$workdir" \
         "$IMAGE_NAME" \
         bash

@@ -1,122 +1,56 @@
 # C++競プロ環境
 
-C++でAtCoderを解くためのコンテナ環境。コンパイラ、Neovim、AtCoder用CLIが一通り入っている。
-
-## 含まれるもの
-
-- **C++ツールチェイン**: GCC (g++), GDB, C++20
-- **エディタ**: Neovim + LSP (clangd) + 補完 + シンタックスハイライト
-- **AtCoderツール**: online-judge-tools (oj), atcoder-cli (acc), aclogin
+NeovimでC++20の解答を書き、AtCoderの問題URLからサンプルを取得してテストする。
+提出はブラウザで行うため、コンテナにAtCoderのログイン情報を渡す必要はない。
 
 ## ビルドと起動
 
+Docker、Podman、Apple Containerのいずれかをインストールし、ホストの`cpp/container/`で実行する。
+
 ```bash
-# イメージをビルド
 ./run.sh build
-
-# bash に入る (引数でサブディレクトリを指定でき、なければ作成される)
-./run.sh bash
-./run.sh bash abc/abc413
+./run.sh bash abc/abc086/a
 ```
 
-docker, podman, Apple Container (container) のいずれかが必要。インストール済みのものを自動検出する。
-明示したい場合は `--runtime` で指定する。
+`bash`の引数は`cpp/`からの相対パスで、ディレクトリがなければ自動で作成する。
+引数を省略すると`cpp/`に対応する`/work`から始まる。
+解答とサンプルはホストに残るので、コンテナを終了しても同じ場所から再開できる。
 
-```bash
-./run.sh --runtime podman build
-```
+ランタイムは`docker`、`podman`、`container`の順に探す。
+明示的に指定する場合は`./run.sh --runtime podman build`のように実行する。
+環境設定を変更したら再度`./run.sh build`を実行する。
+キャッシュを使わずにビルドする場合は`./run.sh rebuild`を使う。
 
-## 問題を解く
+## 1問解く
 
-```bash
-# コンテナ内で。問題ごとにディレクトリを切る
-mkdir -p abc/abc999/a && cd abc/abc999/a
+1. コンテナ内で`nvim main.cpp`を実行する。
+2. ノーマルモードで`<Space>cd`を押し、[ABC086 A](https://atcoder.jp/contests/abc086/tasks/abc086_a)などの問題URLを貼り付けてEnterを押す。
+3. 解答を書いて`:w`で保存し、`<Space>ct`でコンパイルとサンプルテストを行う。
+4. ブラウザでAtCoderの提出画面に解答を貼り付ける。
 
-# テストケースを取得 (ojd = oj d)
-ojd https://atcoder.jp/contests/abc999/tasks/abc999_a
+サンプルは編集中のファイルと同じ階層の`test/`に保存する。
+テストには保存済みのファイルを使うため、解答を書き直すたびにサンプルを取得する必要はない。
+ログインが必要な問題などで取得できない場合は、ブラウザから入力例を`test/sample-1.in`、出力例を`test/sample-1.out`に保存する。
+複数ある場合は番号を変えてペアを追加する。
 
-# 編集
-nvim main.cpp
+## Neovimの操作
 
-# コンパイルしてテスト (ojt = コンパイル + oj t。省略時は main.cpp)
-ojt
+| キー | 操作 |
+| --- | --- |
+| `<Space>cd` | 問題URLを入力してサンプルを取得 |
+| `<Space>cc` | コンパイル |
+| `<Space>cr` | コンパイル済みのプログラムをターミナルで実行 |
+| `<Space>ct` | コンパイルしてサンプルをテスト |
+| `<Space>ff` | ファイルを検索 |
+| `<Space>fg` | ファイルの内容を検索 |
+| `gd` | 定義へ移動 |
+| `K` | カーソル位置のシンボルの説明を表示 |
 
-# 提出
-oj s https://atcoder.jp/contests/abc999/tasks/abc999_a main.cpp
-```
+## 環境の構成
 
-`ojd` / `ojt` はコンテナに入れてあるヘルパー。素の `oj`, `g++` ももちろん使える。
-
-## acc でまとめて解く
-
-atcoder-cli (acc) を使うと、コンテストの全問題ディレクトリ作成・サンプル取得・提出をまとめて行える。
-
-### 初回だけの設定
-
-ログイン状態とテンプレートはホスト側 (`~/.local/share/atcoder-cpp/`) に永続化されるので、設定は一度だけでよい。
-
-AtCoder が Cloudflare Turnstile を導入した (2025/04) ため、`acc login` / `oj login` の
-パスワードログインは失敗する。代わりに aclogin でブラウザのセッションを移植する:
-
-1. ブラウザで atcoder.jp にログインする
-2. 開発者ツール → Application → Cookies → `https://atcoder.jp` → `REVEL_SESSION` の値をコピーする
-3. コンテナ内で以下を実行する
-
-```bash
-aclogin                            # プロンプトに REVEL_SESSION を貼ると oj と acc の両方に書き込まれる
-acc config default-template cpp    # main.cpp の雛形を自動配置する
-```
-
-セッションは半年程度有効。ブラウザ側でログアウトすると無効になるので注意
-(切れたら aclogin をやり直す)。
-
-### 普段の流れ
-
-```bash
-# コンテストの作業ディレクトリを一括生成 (対話で問題を選ぶ。サンプルも取得される)
-acc new abc999
-cd abc999/a
-
-# 編集 (main.cpp は雛形から生成済み)
-nvim main.cpp
-
-# コンパイルしてテスト (ojt は test/ と acc の tests/ 両方に対応)
-ojt
-
-# 提出
-acc submit main.cpp
-```
-
-テンプレートの実体は `acc-template/` (`main.cpp` + `template.json`)。`run.sh` が初回起動時に acc の設定ディレクトリへ配置する。
-
-### エイリアス・ヘルパー
-
-`shell/bashrc.sh` をシェル起動時に読み込んでいる。主なもの:
-
-- `cxx [src.cpp]` - コンパイル (省略時 main.cpp、`-std=c++20 -O2 -Wall -Wextra`)
-- `ojt [src.cpp]` - コンパイルして `oj t` でサンプルテスト
-- `ojd <url>` - サンプルケースを `test/` にダウンロード (`oj d`)
-- ほかに `ll`, `la`, `..`, `cdgitroot`, `cp/mv/rm -i` など
-
-`EDITOR` / `VISUAL` は `nvim` に設定済み。
-
-### Neovimのキーバインド
-
-`<leader>` = Space。
-
-- `<Space>cc` - コンパイル (g++ -std=c++20 -O2)
-- `<Space>cr` - 実行
-- `<Space>ct` - コンパイルして oj でテスト
-- `<Space>ff` - ファイル検索
-- `<Space>fg` - grep検索
-- `gd` - 定義へジャンプ
-- `K` - ホバー
-
-## ファイル構成
-
-- `CONTAINERFILE` - コンテナ定義
-- `run.sh` - ビルド・起動スクリプト
-- `compile_flags.txt` - clangd用のコンパイルフラグ (C++20, -Wall, -Wextra)
-- `config/nvim/init.lua` - Neovim設定 (lazy.nvim, clangd, nvim-cmp, treesitter, telescope, catppuccin)
-- `shell/bashrc.sh` - エイリアス・エディタ設定・競プロ用ヘルパー (cxx, ojt, ojd)
-- `acc-template/` - acc 用のコードテンプレート (main.cpp, template.json)
+- コンテナには`cpp/`だけをマウントする。Gitの操作はホスト側で行う。
+- `CONTAINERFILE`でUbuntu 24.04にGCC、GDB、clangd、Neovim、online-judge-tools (oj) をインストールする。
+- `config/nvim/init.lua`で補完、ハイライト、キーバインドを設定する。使い捨てのコンテナで毎回ダウンロードせずに済むように、プラグインとTreesitterのパーサーはビルド時にインストールする。
+- g++とclangdは`../compile_flags.txt`を共有する。clangdはソースファイルの親ディレクトリをたどって設定を探すため、すべての解答に共通する`cpp/`直下に置く。
+- シェルでも`ojd <URL>`でサンプル取得、`cxx`でコンパイル、`ojt`でコンパイルとテストができる。`cxx`と`ojt`は引数を省略すると`main.cpp`を使う。
+- Neovimとシェルは共通の`bin/ojt`を使う。既存の解答にも対応するため、`test/`がなければ`tests/`を探す。
