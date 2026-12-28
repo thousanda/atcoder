@@ -4,45 +4,22 @@ ENV DEBIAN_FRONTEND=noninteractive
 ENV LANG=C.UTF-8
 ENV TERM=xterm-256color
 
-# Build tools + development tools
-# Note: Neovim is installed from the official release below, not apt.
-# Ubuntu's apt ships an old (0.9) Neovim that nvim-lspconfig no longer supports.
-# m4 / pkg-config / libgmp-dev are build dependencies of opam packages (zarith etc.).
-RUN apt-get update && apt-get install -y \
+# OCamlのビルドにはopamと、zarithなどが必要とする開発用パッケージを先に入れる。
+RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
-    m4 \
-    pkg-config \
-    libgmp-dev \
-    opam \
-    python3 \
-    python3-pip \
-    python3-venv \
-    nodejs \
-    npm \
-    git \
+    ca-certificates \
     curl \
+    git \
+    libgmp-dev \
+    m4 \
+    opam \
+    pkg-config \
+    rsync \
     unzip \
-    ripgrep \
-    fd-find \
     && rm -rf /var/lib/apt/lists/*
 
-# Neovim (official release, 0.11+ required by nvim-lspconfig)
-ARG NVIM_VERSION=v0.12.3
-RUN ARCH="$(uname -m)" \
-    && case "$ARCH" in \
-         x86_64)        NVIM_ARCH=x86_64 ;; \
-         aarch64|arm64) NVIM_ARCH=arm64 ;; \
-         *) echo "unsupported arch: $ARCH" >&2; exit 1 ;; \
-       esac \
-    && curl -fL "https://github.com/neovim/neovim/releases/download/${NVIM_VERSION}/nvim-linux-${NVIM_ARCH}.tar.gz" \
-         -o /tmp/nvim.tar.gz \
-    && tar -C /opt -xzf /tmp/nvim.tar.gz \
-    && ln -s "/opt/nvim-linux-${NVIM_ARCH}/bin/nvim" /usr/local/bin/nvim \
-    && rm /tmp/nvim.tar.gz
-
-# OCaml toolchain via opam. AtCoder's judge (2025/10) is OCaml 5.3.0 with flambda,
-# so build the same compiler variant. This step compiles the compiler from source
-# and takes a while (10-20 min).
+# 2025年10月のジャッジ環境に合わせてFlambdaを有効にする。
+# コンパイラの作成に時間がかかるため、ライブラリやエディタの変更後もこの層を再利用する。
 RUN opam init --bare -y --disable-sandboxing \
     && opam switch create default ocaml-variants.5.3.0+options ocaml-option-flambda -y
 
@@ -67,31 +44,48 @@ RUN opam install -y \
 # (headless nvim below and non-interactive shells need this).
 ENV PATH=/root/.opam/default/bin:$PATH
 
-# online-judge-tools + aclogin
-# AtCoder の Cloudflare Turnstile 導入 (2025/04) 以降、oj/acc のパスワードログインは
-# 使えない。aclogin でブラウザのセッション cookie を oj と acc に移植する。
-RUN pip3 install --break-system-packages online-judge-tools aclogin
+# エディタやサンプルテスト用の依存はOCamlのツールチェインと分けて更新する。
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3-venv \
+    ripgrep \
+    time \
+    && rm -rf /var/lib/apt/lists/*
 
-# atcoder-cli
-RUN npm install -g atcoder-cli
+# Neovim (official release, 0.11+ required by nvim-lspconfig)
+ARG NVIM_VERSION=v0.12.3
+RUN ARCH="$(uname -m)" \
+    && case "$ARCH" in \
+         x86_64)        NVIM_ARCH=x86_64 ;; \
+         aarch64|arm64) NVIM_ARCH=arm64 ;; \
+         *) echo "unsupported arch: $ARCH" >&2; exit 1 ;; \
+       esac \
+    && curl -fL "https://github.com/neovim/neovim/releases/download/${NVIM_VERSION}/nvim-linux-${NVIM_ARCH}.tar.gz" \
+         -o /tmp/nvim.tar.gz \
+    && tar -C /opt -xzf /tmp/nvim.tar.gz \
+    && ln -s "/opt/nvim-linux-${NVIM_ARCH}/bin/nvim" /usr/local/bin/nvim \
+    && rm /tmp/nvim.tar.gz
+
+# サンプルの取得とテストだけに使うojをUbuntuのシステムPythonから分離する。
+# ojが参照するdistutilsはPython 3.12の標準ライブラリから削除されたため、setuptoolsで補う。
+RUN python3 -m venv /opt/oj \
+    && /opt/oj/bin/pip install --no-cache-dir setuptools online-judge-tools \
+    && ln -s /opt/oj/bin/oj /usr/local/bin/oj \
+    && oj --help > /dev/null
 
 # Neovim config
 COPY config/nvim /root/.config/nvim
 
-# Install Neovim plugins at build time. This also compiles the treesitter
-# parsers via the config's `ensure_installed` (build-essential provides the C
-# compiler). Tolerate the cosmetic non-zero exit headless mode can return, but
-# fail the build if the plugins were not actually cloned.
-RUN nvim --headless "+Lazy! sync" "+qa!" || true \
+# 非同期のインストールはNeovimの終了時に中断されるため、ビルド中にパーサーのコンパイル完了まで待つ。
+RUN nvim --headless "+Lazy! sync" "+qa!" \
     && test -d /root/.local/share/nvim/lazy/nvim-lspconfig \
-    && test -d /root/.local/share/nvim/lazy/nvim-treesitter \
-    && test -d /root/.local/share/nvim/lazy/nvim-cmp
-
-# Problem-directory template (dune project + main.ml). `mlinit` in bashrc.sh
-# copies these into the current directory; acc uses its own copy seeded by run.sh.
-COPY acc-template /opt/atcoder-template
+    && test -d /root/.local/share/nvim/lazy/nvim-cmp \
+    && nvim --headless "+TSInstallSync! ocaml ocaml_interface lua" "+qa!" \
+    && test -s /root/.local/share/nvim/lazy/nvim-treesitter/parser/ocaml.so \
+    && test -s /root/.local/share/nvim/lazy/nvim-treesitter/parser/ocaml_interface.so
 
 # Shell config: aliases / editor env / competitive-programming helpers
+COPY template/ /opt/atcoder-template/
+COPY bin/ /usr/local/bin/
 COPY shell/bashrc.sh /etc/atcoder-bashrc.sh
 RUN printf '\nsource /etc/atcoder-bashrc.sh\n' >> /root/.bashrc
 

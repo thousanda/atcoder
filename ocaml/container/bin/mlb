@@ -1,0 +1,6 @@
+#!/bin/bash
+# Neovimを別のディレクトリで起動した場合も、指定された問題のmain.mlをビルドする。
+set -euo pipefail
+
+cd -- "${1:-.}"
+exec dune build ./main.exe

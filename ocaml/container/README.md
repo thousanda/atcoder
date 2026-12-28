@@ -1,137 +1,70 @@
 # OCaml競プロ環境
 
-OCamlでAtCoderを解くためのコンテナ環境。コンパイラ、Neovim、AtCoder用CLIが一通り入っている。
-
-## 含まれるもの
-
-- **OCamlツールチェイン**: OCaml 5.3.0 (flambda、ジャッジと同じ), dune, ocamlfind, utop
-- **ライブラリ**: ジャッジ (2025/10) で使えるもの一式 (str, num, zarith, containers, core, iter, batteries)
-- **エディタ**: Neovim + LSP (ocaml-lsp-server) + ocamlformat + 補完 + シンタックスハイライト
-- **AtCoderツール**: online-judge-tools (oj), atcoder-cli (acc), aclogin
+NeovimでOCamlの解答を書き、問題URLからサンプルを取得してテストする。
+提出はブラウザで行うので、コンテナにAtCoderのログイン情報を渡す必要はない。
 
 ## ビルドと起動
 
+初回はOCaml 5.3.0をFlambda有効でソースからビルドし、ライブラリもインストールするため時間がかかる。
+イメージがないときは`./run.sh bash`でも自動的にビルドが始まる。
+
+Docker、Podman、Apple Containerのいずれかを用意し、ホストの`ocaml/container/`で実行する。
+
 ```bash
-# イメージをビルド (コンパイラをソースから作るので初回は20分程度かかる)
 ./run.sh build
-
-# bash に入る (引数でサブディレクトリを指定でき、なければ作成される)
-./run.sh bash
-./run.sh bash abc/abc413
+./run.sh bash abc/abc086
 ```
 
-docker, podman, Apple Container (container) のいずれかが必要。インストール済みのものを自動検出する。
-明示したい場合は `--runtime` で指定する。
+`bash`の引数は`ocaml/`からの相対パスで、ディレクトリがなければ自動で作成する。
+コンテナ内の`/work`がホストの`ocaml/`に対応するので、コンテナを終了しても解答やサンプルは残る。
+Gitの操作はホスト側で行う。
+
+ランタイムは`docker`、`podman`、`container`の順に探す。
+明示的に指定する場合は`./run.sh --runtime podman build`のように実行する。
+設定変更を反映するには`./run.sh build`を使う。
+`./run.sh rebuild`はコンパイラも含めてキャッシュを使わずに作り直す。
+
+## A問題からB問題に進む
+
+コンテナ内で、まず問題ごとのディレクトリを準備する。
 
 ```bash
-./run.sh --runtime podman build
+mlinit a
+mlinit b
+nvim a/main.ml
 ```
 
-## 問題ディレクトリの構成
+1. ノーマルモードで`<Space>cd`を押し、[ABC086 A](https://atcoder.jp/contests/abc086/tasks/abc086_a)の問題URLを貼り付けてEnterを押す。
+2. 解答を書いて`:w`で保存し、`<Space>ct`でビルドとサンプルテストを行う。
+3. ブラウザでAtCoderの提出画面に`main.ml`の内容を貼り付ける。
+4. `:e b/main.ml`でB問題に切り替える。以降の操作はB問題のディレクトリが対象になる。
 
-LSP (ocaml-lsp-server) がまともに動くように、問題ディレクトリごとに小さなduneプロジェクトを置く。
-`mlinit` (または acc のテンプレート) が main.ml, dune, dune-project, .ocamlformat を配置する。
-ビルド成果物は `_build/` に入り、実行ファイルは `_build/default/main.exe`。
-提出するのは main.ml だけ。
+問題を後から追加する場合はNeovimから`:!mlinit c`を実行し、`:e c/main.ml`で開く。
+`mlinit`は既存のファイルを上書きしない。
 
-## 問題を解く
+サンプルは解答と同じ階層の`test/`に保存する。
+ログインが必要な問題などで取得できない場合は、ブラウザから入力例を`test/sample-1.in`、出力例を`test/sample-1.out`に保存する。
+複数ある場合は番号を変えてペアを追加する。
+既存の解答で`test/`がない場合は`tests/`も探す。
 
-```bash
-# コンテナ内で。問題ごとにディレクトリを切る
-mkdir -p abc/abc999/a && cd abc/abc999/a
+## Neovimの操作
 
-# duneプロジェクト一式を配置
-mlinit
+| キー | 操作 |
+| --- | --- |
+| `<Space>cd` | 問題URLを入力してサンプルを取得 |
+| `<Space>cc` | Duneでビルド |
+| `<Space>cr` | Duneで実行 |
+| `<Space>ct` | ビルドしてサンプルをテスト |
+| `<Space>cf` | ocamlformatで整形 |
+| `<Space>ff` | ファイルを検索 |
+| `<Space>fg` | ファイルの内容を検索 |
+| `gd` | 定義へ移動 |
+| `K` | カーソル位置のシンボルの説明を表示 |
 
-# テストケースを取得 (ojd = oj d)
-ojd https://atcoder.jp/contests/abc999/tasks/abc999_a
+## 環境の構成
 
-# 編集
-nvim main.ml
-
-# ビルドしてテスト (ojt = dune build + oj t)
-ojt
-
-# 提出
-oj s https://atcoder.jp/contests/abc999/tasks/abc999_a main.ml
-```
-
-`mlinit` / `ojt` / `ojd` はコンテナに入れてあるヘルパー。素の `oj`, `dune`, `ocamlfind` ももちろん使える。
-
-## acc でまとめて解く
-
-atcoder-cli (acc) を使うと、コンテストの全問題ディレクトリ作成・サンプル取得・提出をまとめて行える。
-
-### 初回だけの設定
-
-ログイン状態とテンプレートはホスト側 (`~/.local/share/atcoder-ocaml/`) に永続化されるので、設定は一度だけでよい。
-
-AtCoder が Cloudflare Turnstile を導入した (2025/04) ため、`acc login` / `oj login` の
-パスワードログインは失敗する。代わりに aclogin でブラウザのセッションを移植する:
-
-1. ブラウザで atcoder.jp にログインする
-2. 開発者ツール → Application → Cookies → `https://atcoder.jp` → `REVEL_SESSION` の値をコピーする
-3. コンテナ内で以下を実行する
-
-```bash
-aclogin                            # プロンプトに REVEL_SESSION を貼ると oj と acc の両方に書き込まれる
-acc config default-template ocaml  # duneプロジェクトの雛形を自動配置する
-```
-
-セッションは半年程度有効。ブラウザ側でログアウトすると無効になるので注意
-(切れたら aclogin をやり直す)。
-
-### 普段の流れ
-
-```bash
-# コンテストの作業ディレクトリを一括生成 (対話で問題を選ぶ。サンプルも取得される)
-acc new abc999
-cd abc999/a
-
-# 編集 (main.ml などは雛形から生成済み)
-nvim main.ml
-
-# ビルドしてテスト (ojt は test/ と acc の tests/ 両方に対応)
-ojt
-
-# 提出
-acc submit main.ml
-```
-
-テンプレートの実体は `acc-template/` (main.ml, dune, dune-project, .ocamlformat, template.json)。
-`run.sh` が初回起動時に acc の設定ディレクトリへ配置する。
-
-### エイリアス・ヘルパー
-
-`shell/bashrc.sh` をシェル起動時に読み込んでいる。主なもの:
-
-- `mlinit` - duneプロジェクト一式をカレントディレクトリに配置 (既にあるファイルは触らない)
-- `mlb` - `dune build ./main.exe`
-- `ojt` - ビルドして `oj t` でサンプルテスト
-- `ojd <url>` - サンプルケースを `test/` にダウンロード (`oj d`)
-- `mlc [src.ml]` - ジャッジと同じ `ocamlfind ocamlopt` コマンドでコンパイル (提出前の確認用)
-- ほかに `ll`, `la`, `..`, `cdgitroot`, `cp/mv/rm -i` など
-
-`EDITOR` / `VISUAL` は `nvim` に設定済み。
-
-### Neovimのキーバインド
-
-`<leader>` = Space。
-
-- `<Space>cc` - ビルド (dune build)
-- `<Space>cr` - 実行
-- `<Space>ct` - ビルドして oj でテスト
-- `<Space>cf` - フォーマット (ocamlformat)
-- `<Space>ff` - ファイル検索
-- `<Space>fg` - grep検索
-- `gd` - 定義へジャンプ
-- `K` - ホバー
-
-## ファイル構成
-
-- `CONTAINERFILE` - コンテナ定義
-- `run.sh` - ビルド・起動スクリプト
-- `config/nvim/init.lua` - Neovim設定 (lazy.nvim, ocamllsp, nvim-cmp, treesitter, telescope, catppuccin)
-- `shell/bashrc.sh` - エイリアス・エディタ設定・競プロ用ヘルパー (mlinit, mlb, ojt, ojd, mlc)
-- `acc-template/` - 問題ディレクトリの雛形 (main.ml, dune, dune-project, .ocamlformat, template.json)。
-  acc 用であると同時に、`mlinit` もイメージ内のコピー (`/opt/atcoder-template`) を使う
+- 2025年10月のジャッジ環境に合わせ、コンパイラと解答用ライブラリのバージョンを`CONTAINERFILE`で指定している。エディタの更新時にもこの部分のキャッシュを再利用できるようにインストール順を分けている。
+- OCamlの言語サーバーが問題ごとのライブラリやビルド設定を認識できるように、1問につき1つのDuneプロジェクトを用意する。`mlinit`は`template/`から`main.ml`、`dune`、`dune-project`、`.ocamlformat`を配置する。
+- Neovimの設定は`config/nvim/init.lua`にある。使い捨てのコンテナで毎回ダウンロードせずに済むように、Treesitterのパーサーはイメージのビルド中にインストールする。
+- シェルでは問題ディレクトリ内で`ojd <URL>`、`mlb`、`ojt`を使える。`mlb`と`ojt`はNeovimからも呼び出すので、対話シェル専用の設定から分離して`bin/`に置いている。
+- 提出前にDuneを介さずにコンパイルしたい場合は、問題ディレクトリ内で`mlc`を実行する。
