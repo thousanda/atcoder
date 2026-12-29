@@ -32,6 +32,12 @@ vim.opt.background = "light"
 vim.cmd.colorscheme("default")
 vim.cmd("highlight Normal guibg=#ffffff")
 
+-- 補完候補の表示中もカーソルを動かせるよう、矢印キーの補完用マッピングは経由しない。
+vim.keymap.set("i", "<C-f>", "<Right>")
+vim.keymap.set("i", "<C-b>", "<Left>")
+vim.keymap.set("i", "<C-n>", "<Down>")
+vim.keymap.set("i", "<C-p>", "<Up>")
+
 -- Plugins
 require("lazy").setup({
   {
@@ -67,6 +73,9 @@ require("lazy").setup({
           end,
         },
         mapping = cmp.mapping.preset.insert({
+          -- Ctrl+n/pは上下移動に使うため、補完候補の選択にはTabとShift+Tabを使う。
+          ["<C-n>"] = cmp.config.disable,
+          ["<C-p>"] = cmp.config.disable,
           ["<C-Space>"] = cmp.mapping.complete(),
           ["<CR>"] = cmp.mapping.confirm({ select = true }),
           ["<Tab>"] = cmp.mapping(function(fallback)
