@@ -27,17 +27,13 @@ vim.opt.updatetime = 250
 vim.opt.ignorecase = true
 vim.opt.smartcase = true
 
+-- 標準のライトテーマは背景が薄いグレーなので、編集領域だけ白にする。
+vim.opt.background = "light"
+vim.cmd.colorscheme("default")
+vim.cmd("highlight Normal guibg=#ffffff")
+
 -- Plugins
 require("lazy").setup({
-  {
-    "catppuccin/nvim",
-    name = "catppuccin",
-    priority = 1000,
-    config = function()
-      vim.cmd.colorscheme("catppuccin-latte")
-    end,
-  },
-
   {
     "neovim/nvim-lspconfig",
     dependencies = { "hrsh7th/cmp-nvim-lsp" },
@@ -131,8 +127,7 @@ require("lazy").setup({
   {
     "nvim-lualine/lualine.nvim",
     config = function()
-      -- "auto" derives colors from the active colorscheme (catppuccin); avoids a
-      -- load-order notice when the explicit theme isn't ready yet.
+      -- ステータスラインの色もエディタの配色に合わせる。
       require("lualine").setup({ options = { theme = "auto" } })
     end,
   },

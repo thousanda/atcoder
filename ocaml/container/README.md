@@ -19,6 +19,17 @@ Docker、Podman、Apple Containerのいずれかを用意し、ホストの`ocam
 コンテナ内の`/work`がホストの`ocaml/`に対応するので、コンテナを終了しても解答やサンプルは残る。
 Gitの操作はホスト側で行う。
 
+## 実行ユーザー
+
+システムパッケージの導入にはrootを使い、普段の作業とopam・Neovimのセットアップには一般ユーザーの`ubuntu`を使う。
+Podmanでは`--userns=keep-id`でホストのユーザーをコンテナ内の`ubuntu` (UIDとGIDはともに1000) に対応付ける。
+これにより、ホストのファイルの所有者や権限を変更せずにコンテナ内から解答を編集できる。
+
+opamのパッケージとNeovimの設定は`/home/ubuntu`に置く。
+起動後に追加したパッケージはコンテナの終了時に消えるため、毎回使いたいものは`CONTAINERFILE`に追加して再ビルドする。
+
+## ランタイムと再ビルド
+
 ランタイムは`docker`、`podman`、`container`の順に探す。
 明示的に指定する場合は`./run.sh --runtime podman build`のように実行する。
 設定変更を反映するには`./run.sh build`を使う。
