@@ -1,60 +1,39 @@
-FROM ubuntu:24.04
+FROM docker.io/library/ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV LANG=C.UTF-8
 ENV TERM=xterm-256color
 
-# C++ toolchain + development tools
-# Note: Neovim is installed from the official release below, not apt.
-# Ubuntu's apt ships an old (0.9) Neovim that nvim-lspconfig no longer supports.
+# g++とclangdは実行時にマウントする/work/compile_flags.txtで同じ設定を使う。
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates \
     build-essential \
-    gdb \
+    ca-certificates \
     clangd \
-    time \
-    python3-venv \
-    git \
     curl \
-    unzip \
+    gdb \
+    git \
+    python3-venv \
     ripgrep \
+    time \
+    unzip \
     && rm -rf /var/lib/apt/lists/*
 
-# Neovim (official release, 0.11+ required by nvim-lspconfig)
-ARG NVIM_VERSION=v0.12.3
-RUN ARCH="$(uname -m)" \
-    && case "$ARCH" in \
-         x86_64)        NVIM_ARCH=x86_64 ;; \
-         aarch64|arm64) NVIM_ARCH=arm64 ;; \
-         *) echo "unsupported arch: $ARCH" >&2; exit 1 ;; \
-       esac \
-    && curl -fL "https://github.com/neovim/neovim/releases/download/${NVIM_VERSION}/nvim-linux-${NVIM_ARCH}.tar.gz" \
-         -o /tmp/nvim.tar.gz \
-    && tar -C /opt -xzf /tmp/nvim.tar.gz \
-    && ln -s "/opt/nvim-linux-${NVIM_ARCH}/bin/nvim" /usr/local/bin/nvim \
-    && rm /tmp/nvim.tar.gz
+COPY container/install/download /usr/local/bin/download
+COPY container/install/tools.sh container/install/oj-requirements.txt /opt/install/
+RUN /opt/install/tools.sh && install -d -o ubuntu -g ubuntu /work
 
-# サンプルの取得とテストだけに使うojをUbuntuのシステムPythonから分離する。
-# ojが参照するdistutilsはPython 3.12の標準ライブラリから削除されたため、setuptoolsで補う。
-RUN python3 -m venv /opt/oj \
-    && /opt/oj/bin/pip install --no-cache-dir setuptools online-judge-tools \
-    && ln -s /opt/oj/bin/oj /usr/local/bin/oj \
-    && oj --help > /dev/null
+# Neovimの依存は設定の変更時に毎回取り直さず、検証済みの層を再利用する。
+USER ubuntu:ubuntu
+ENV HOME=/home/ubuntu
+COPY container/install/plugins.sh container/install/*.lock /opt/install/
+RUN /opt/install/plugins.sh c cpp
+COPY --chown=ubuntu:ubuntu container/nvim/ /home/ubuntu/.config/nvim/
+COPY --chown=ubuntu:ubuntu cpp/container/config/nvim/ /home/ubuntu/.config/nvim/
+RUN nvim --headless "+if !empty(v:errmsg) | cquit | endif" "+qa!"
 
-# Neovim config
-COPY config/nvim /root/.config/nvim
-
-# 非同期のインストールはNeovimの終了時に中断されるため、ビルド中にパーサーのコンパイル完了まで待つ。
-RUN nvim --headless "+Lazy! sync" "+qa!" \
-    && test -d /root/.local/share/nvim/lazy/nvim-lspconfig \
-    && test -d /root/.local/share/nvim/lazy/nvim-cmp \
-    && nvim --headless "+TSInstallSync! cpp c lua" "+qa!" \
-    && test -s /root/.local/share/nvim/lazy/nvim-treesitter/parser/cpp.so
-
-# Shell config: aliases / editor env / competitive-programming helpers
-COPY bin/ /usr/local/bin/
-COPY shell/bashrc.sh /etc/atcoder-bashrc.sh
-RUN printf '\nsource /etc/atcoder-bashrc.sh\n' >> /root/.bashrc
+COPY cpp/container/bin/ /usr/local/bin/
+COPY container/bashrc.sh /etc/atcoder-bashrc.sh
+RUN printf '\nsource /etc/atcoder-bashrc.sh\n' >> "$HOME/.bashrc"
 
 WORKDIR /work
 CMD ["bash"]
