@@ -1,0 +1,82 @@
+FROM docker.io/library/ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 AS toolchain
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV LANG=C.UTF-8
+ENV TERM=xterm-256color
+
+# OCamlのビルドにはopamと、zarithなどが必要とする開発用パッケージを先に入れる。
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    ca-certificates \
+    curl \
+    git \
+    libgmp-dev \
+    m4 \
+    gpg \
+    gpgv \
+    pkg-config \
+    rsync \
+    unzip \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY container/install/download /usr/local/bin/download
+COPY ocaml/container/install-opam.sh /tmp/install-opam.sh
+RUN /tmp/install-opam.sh
+ENV OPAMREQUIRECHECKSUMS=true
+
+# Ubuntu 24.04の一般ユーザーでopamを初期化し、起動後も同じユーザーでパッケージを管理する。
+USER ubuntu:ubuntu
+WORKDIR /home/ubuntu
+
+# 2025年10月のジャッジ環境に合わせてFlambdaを有効にする。
+# コンパイラの作成に時間がかかるため、ライブラリやエディタの変更後もこの層を再利用する。
+RUN opam init --bare -y --disable-sandboxing default file:///opt/opam-repository \
+    && opam switch create default ocaml-variants.5.3.0+options ocaml-option-flambda -y
+
+# Libraries pinned to the versions on the judge (2025/10 language list), so code
+# that compiles here also compiles there. Plus development tools (dune, LSP,
+# formatter, REPL), which are unpinned.
+RUN opam install -y \
+    dune \
+    ocamlfind \
+    num.1.6 \
+    zarith.1.14 \
+    containers.3.16 \
+    core.v0.17.1 \
+    iter.1.9 \
+    batteries.3.9.0 \
+    ocaml-lsp-server \
+    ocamlformat \
+    utop \
+    && opam clean -a -c
+
+FROM toolchain
+# エディタやサンプルテスト用の依存はOCamlのツールチェインと分けて更新する。
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3-venv \
+    ripgrep \
+    time \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY container/install/tools.sh container/install/oj-requirements.txt /opt/install/
+RUN /opt/install/tools.sh && install -d -o ubuntu -g ubuntu /work
+
+# Neovimの依存は設定の変更時に毎回取り直さず、検証済みの層を再利用する。
+USER ubuntu:ubuntu
+ENV HOME=/home/ubuntu
+ENV PATH=${HOME}/.opam/default/bin:${PATH}
+COPY container/install/plugins.sh container/install/*.lock /opt/install/
+RUN /opt/install/plugins.sh ocaml
+COPY --chown=ubuntu:ubuntu container/nvim/ /home/ubuntu/.config/nvim/
+COPY --chown=ubuntu:ubuntu ocaml/container/config/nvim/ /home/ubuntu/.config/nvim/
+RUN nvim --headless "+if !empty(v:errmsg) | cquit | endif" "+qa!"
+
+COPY ocaml/container/template/ /opt/atcoder-template/
+COPY ocaml/container/bin/ /usr/local/bin/
+COPY container/bashrc.sh /etc/atcoder-bashrc.sh
+COPY ocaml/container/shell/bashrc.sh /etc/ocaml-bashrc.sh
+RUN printf '\nsource /etc/atcoder-bashrc.sh\nsource /etc/ocaml-bashrc.sh\n' >> "$HOME/.bashrc"
+
+WORKDIR /work
+CMD ["bash"]

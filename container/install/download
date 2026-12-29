@@ -1,0 +1,11 @@
+#!/bin/bash
+# リポジトリに記録したSHA-256と一致するファイルだけを指定のパスに配置する。
+set -euo pipefail
+url=$1
+sha256=$2
+dest=$3
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+curl --proto '=https' --proto-redir '=https' --retry 3 -fsSL "$url" -o "$tmp"
+printf '%s  %s\n' "$sha256" "$tmp" | sha256sum --check --strict
+mv "$tmp" "$dest"

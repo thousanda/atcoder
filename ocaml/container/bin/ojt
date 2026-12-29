@@ -1,0 +1,13 @@
+#!/bin/bash
+# 指定された問題の解答をビルドし、成功したときだけサンプルをテストする。
+set -euo pipefail
+
+cd -- "${1:-.}"
+mlb
+
+# 以前に取得したtests/のサンプルも使えるようにし、両方あるときはojの標準を優先する。
+dir=test
+if [[ ! -d test && -d tests ]]; then
+    dir=tests
+fi
+exec oj t -c ./_build/default/main.exe -d "$dir"

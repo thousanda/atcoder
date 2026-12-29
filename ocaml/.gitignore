@@ -1,0 +1,9 @@
+# dune build artifacts
+_build/
+# mlc (ocamlfind ocamlopt) compiles next to the source
+main
+a.out
+*.cmi
+*.cmx
+*.cmo
+*.o

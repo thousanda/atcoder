@@ -1,0 +1,11 @@
+#!/bin/bash
+# 問題ごとにDuneプロジェクトを用意する。再実行しても書きかけの解答や設定は上書きしない。
+set -euo pipefail
+
+dir="${1:-.}"
+mkdir -p -- "$dir"
+for file in main.ml dune dune-project .ocamlformat; do
+    if [[ ! -e "$dir/$file" && ! -L "$dir/$file" ]]; then
+        cp "/opt/atcoder-template/$file" "$dir/$file"
+    fi
+done
