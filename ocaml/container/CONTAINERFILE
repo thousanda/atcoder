@@ -1,4 +1,4 @@
-FROM ubuntu:24.04
+FROM docker.io/library/ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 AS toolchain
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV LANG=C.UTF-8
@@ -12,11 +12,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     libgmp-dev \
     m4 \
-    opam \
+    gpg \
+    gpgv \
     pkg-config \
     rsync \
     unzip \
     && rm -rf /var/lib/apt/lists/*
+
+COPY container/install/download /usr/local/bin/download
+COPY ocaml/container/install-opam.sh /tmp/install-opam.sh
+RUN /tmp/install-opam.sh
+ENV OPAMREQUIRECHECKSUMS=true
 
 # Ubuntu 24.04の一般ユーザーでopamを初期化し、起動後も同じユーザーでパッケージを管理する。
 USER ubuntu:ubuntu
@@ -24,7 +30,7 @@ WORKDIR /home/ubuntu
 
 # 2025年10月のジャッジ環境に合わせてFlambdaを有効にする。
 # コンパイラの作成に時間がかかるため、ライブラリやエディタの変更後もこの層を再利用する。
-RUN opam init --bare -y --disable-sandboxing \
+RUN opam init --bare -y --disable-sandboxing default file:///opt/opam-repository \
     && opam switch create default ocaml-variants.5.3.0+options ocaml-option-flambda -y
 
 # Libraries pinned to the versions on the judge (2025/10 language list), so code
@@ -44,6 +50,7 @@ RUN opam install -y \
     utop \
     && opam clean -a -c
 
+FROM toolchain
 # エディタやサンプルテスト用の依存はOCamlのツールチェインと分けて更新する。
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -52,48 +59,24 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     time \
     && rm -rf /var/lib/apt/lists/*
 
-# Neovim (official release, 0.11+ required by nvim-lspconfig)
-ARG NVIM_VERSION=v0.12.3
-RUN ARCH="$(uname -m)" \
-    && case "$ARCH" in \
-         x86_64)        NVIM_ARCH=x86_64 ;; \
-         aarch64|arm64) NVIM_ARCH=arm64 ;; \
-         *) echo "unsupported arch: $ARCH" >&2; exit 1 ;; \
-       esac \
-    && curl -fL "https://github.com/neovim/neovim/releases/download/${NVIM_VERSION}/nvim-linux-${NVIM_ARCH}.tar.gz" \
-         -o /tmp/nvim.tar.gz \
-    && tar -C /opt -xzf /tmp/nvim.tar.gz \
-    && ln -s "/opt/nvim-linux-${NVIM_ARCH}/bin/nvim" /usr/local/bin/nvim \
-    && rm /tmp/nvim.tar.gz
+COPY container/install/tools.sh container/install/oj-requirements.txt /opt/install/
+RUN /opt/install/tools.sh && install -d -o ubuntu -g ubuntu /work
 
-# サンプルの取得とテストだけに使うojをUbuntuのシステムPythonから分離する。
-# ojが参照するdistutilsはPython 3.12の標準ライブラリから削除されたため、setuptoolsで補う。
-RUN python3 -m venv /opt/oj \
-    && /opt/oj/bin/pip install --no-cache-dir setuptools online-judge-tools \
-    && ln -s /opt/oj/bin/oj /usr/local/bin/oj \
-    && oj --help > /dev/null
-
-RUN install -d -o ubuntu -g ubuntu /work
-
-# 非対話シェルやNeovimからも同じopam switchのコマンドを使えるようにする。
+# Neovimの依存は設定の変更時に毎回取り直さず、検証済みの層を再利用する。
 USER ubuntu:ubuntu
 ENV HOME=/home/ubuntu
 ENV PATH=${HOME}/.opam/default/bin:${PATH}
-COPY --chown=ubuntu:ubuntu config/ /home/ubuntu/.config/
+COPY container/install/plugins.sh container/install/*.lock /opt/install/
+RUN /opt/install/plugins.sh ocaml
+COPY --chown=ubuntu:ubuntu container/nvim/ /home/ubuntu/.config/nvim/
+COPY --chown=ubuntu:ubuntu ocaml/container/config/nvim/ /home/ubuntu/.config/nvim/
+RUN nvim --headless "+if !empty(v:errmsg) | cquit | endif" "+qa!"
 
-# 非同期のインストールはNeovimの終了時に中断されるため、ビルド中にパーサーのコンパイル完了まで待つ。
-RUN nvim --headless "+Lazy! sync" "+qa!" \
-    && test -d "$HOME/.local/share/nvim/lazy/nvim-lspconfig" \
-    && test -d "$HOME/.local/share/nvim/lazy/nvim-cmp" \
-    && nvim --headless "+TSInstallSync! ocaml ocaml_interface lua" "+qa!" \
-    && test -s "$HOME/.local/share/nvim/lazy/nvim-treesitter/parser/ocaml.so" \
-    && test -s "$HOME/.local/share/nvim/lazy/nvim-treesitter/parser/ocaml_interface.so"
-
-# ヘルパーの変更時にプラグインを再取得せずに済むように、最後に配置する。
-COPY template/ /opt/atcoder-template/
-COPY bin/ /usr/local/bin/
-COPY shell/bashrc.sh /etc/atcoder-bashrc.sh
-RUN printf '\nsource /etc/atcoder-bashrc.sh\n' >> "$HOME/.bashrc"
+COPY ocaml/container/template/ /opt/atcoder-template/
+COPY ocaml/container/bin/ /usr/local/bin/
+COPY container/bashrc.sh /etc/atcoder-bashrc.sh
+COPY ocaml/container/shell/bashrc.sh /etc/ocaml-bashrc.sh
+RUN printf '\nsource /etc/atcoder-bashrc.sh\nsource /etc/ocaml-bashrc.sh\n' >> "$HOME/.bashrc"
 
 WORKDIR /work
 CMD ["bash"]

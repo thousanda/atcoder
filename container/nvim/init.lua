@@ -1,13 +1,6 @@
--- Bootstrap lazy.nvim
-local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
-if not vim.uv.fs_stat(lazypath) then
-  vim.fn.system({
-    "git", "clone", "--filter=blob:none",
-    "https://github.com/folke/lazy.nvim.git",
-    "--branch=stable", lazypath,
-  })
-end
-vim.opt.rtp:prepend(lazypath)
+-- プラグインはビルド中に検証済みのものだけを使う。起動時に取得し直さない。
+vim.opt.rtp:prepend(vim.fn.stdpath("data") .. "/lazy/lazy.nvim")
+local language = dofile(vim.fn.stdpath("config") .. "/language.lua")
 
 vim.g.mapleader = " "
 
@@ -15,8 +8,8 @@ vim.g.mapleader = " "
 vim.opt.number = true
 vim.opt.relativenumber = true
 vim.opt.expandtab = true
-vim.opt.tabstop = 2 -- OCaml convention: 2-space indent
-vim.opt.shiftwidth = 2
+vim.opt.tabstop = language.indent
+vim.opt.shiftwidth = language.indent
 vim.opt.smartindent = true
 vim.opt.termguicolors = true
 vim.opt.signcolumn = "yes"
@@ -44,13 +37,11 @@ require("lazy").setup({
     "neovim/nvim-lspconfig",
     dependencies = { "hrsh7th/cmp-nvim-lsp" },
     config = function()
-      -- Nvim 0.11+ native API. nvim-lspconfig still ships the ocamllsp defaults
-      -- (filetypes, root markers); we extend them with cmp capabilities here.
-      local capabilities = require("cmp_nvim_lsp").default_capabilities()
-      vim.lsp.config("ocamllsp", {
-        capabilities = capabilities,
-      })
-      vim.lsp.enable("ocamllsp")
+      -- nvim-lspconfigの既定値に補完機能と各言語固有の設定を加える。
+      vim.lsp.config(language.server, vim.tbl_extend("force", {
+        capabilities = require("cmp_nvim_lsp").default_capabilities(),
+      }, language.options or {}))
+      vim.lsp.enable(language.server)
     end,
   },
 
@@ -110,9 +101,6 @@ require("lazy").setup({
 
   {
     "nvim-treesitter/nvim-treesitter",
-    -- Pin to master: the rewritten `main` branch drops the classic
-    -- `nvim-treesitter.configs` API and the `:TSInstallSync` command.
-    branch = "master",
     config = function()
       require("nvim-treesitter.configs").setup({
         highlight = { enable = true },
@@ -140,6 +128,12 @@ require("lazy").setup({
       require("lualine").setup({ options = { theme = "auto" } })
     end,
   },
+}, {
+  -- プロジェクトの.lazy.luaや不足した依存による未検証のコードの追加を防ぐ。
+  local_spec = false,
+  install = { missing = false },
+  pkg = { enabled = false },
+  rocks = { enabled = false },
 })
 
 -- Neovimの起動場所にかかわらず、編集中の解答と同じディレクトリにサンプルを取得する。
@@ -173,11 +167,11 @@ end
 
 -- コンパイルとテストにはシェルと同じコマンドを使う。
 vim.keymap.set("n", "<leader>cd", download_samples, { desc = "Download samples" })
-vim.keymap.set("n", "<leader>cc", "<cmd>!mlb %:p:h:S<CR>",
+vim.keymap.set("n", "<leader>cc", language.compile,
   { desc = "Compile" })
-vim.keymap.set("n", "<leader>cr", "<cmd>terminal cd %:p:h:S && dune exec ./main.exe<CR>",
+vim.keymap.set("n", "<leader>cr", language.run,
   { desc = "Run" })
-vim.keymap.set("n", "<leader>ct", "<cmd>!ojt %:p:h:S<CR>",
+vim.keymap.set("n", "<leader>ct", language.test,
   { desc = "Compile & test with oj" })
 
 -- LSP keymaps (on attach)
@@ -189,7 +183,10 @@ vim.api.nvim_create_autocmd("LspAttach", {
     vim.keymap.set("n", "K", vim.lsp.buf.hover, opts)
     vim.keymap.set("n", "<leader>rn", vim.lsp.buf.rename, opts)
     vim.keymap.set("n", "<leader>ca", vim.lsp.buf.code_action, opts)
-    vim.keymap.set("n", "<leader>cf", function() vim.lsp.buf.format() end, opts)
+    local client = vim.lsp.get_client_by_id(args.data.client_id)
+    if client and client:supports_method("textDocument/formatting") then
+      vim.keymap.set("n", "<leader>cf", vim.lsp.buf.format, opts)
+    end
     vim.keymap.set("n", "[d", vim.diagnostic.goto_prev, opts)
     vim.keymap.set("n", "]d", vim.diagnostic.goto_next, opts)
   end,

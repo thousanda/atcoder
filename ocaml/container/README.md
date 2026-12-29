@@ -35,6 +35,9 @@ opamのパッケージとNeovimの設定は`/home/ubuntu`に置く。
 設定変更を反映するには`./run.sh build`を使う。
 `./run.sh rebuild`はコンパイラも含めてキャッシュを使わずに作り直す。
 
+opam本体は開発チームの署名とSHA-256を確認してからインストールする。
+パッケージ定義も固定しているため、新しいライブラリを導入する際は[配布物の検証と更新方法](../../container/README.md)を参照する。
+
 ## A問題からB問題に進む
 
 コンテナ内で、まず問題ごとのディレクトリを準備する。
@@ -90,6 +93,6 @@ nvim a/main.ml
 
 - 2025年10月のジャッジ環境に合わせ、コンパイラと解答用ライブラリのバージョンを`CONTAINERFILE`で指定している。エディタの更新時にもこの部分のキャッシュを再利用できるようにインストール順を分けている。
 - OCamlの言語サーバーが問題ごとのライブラリやビルド設定を認識できるように、1問につき1つのDuneプロジェクトを用意する。`mlinit`は`template/`から`main.ml`、`dune`、`dune-project`、`.ocamlformat`を配置する。
-- Neovimの設定は`config/nvim/init.lua`にある。使い捨てのコンテナで毎回ダウンロードせずに済むように、Treesitterのパーサーはイメージのビルド中にインストールする。
+- Neovimの共通設定は[`container/nvim/init.lua`](../../container/nvim/init.lua)、OCaml用の設定は[`config/nvim/language.lua`](config/nvim/language.lua)にある。起動時に未検証のコードを取得しないように、プラグインとパーサーはビルド中に検証して配置する。
 - シェルでは問題ディレクトリ内で`ojd <URL>`、`mlb`、`ojt`を使える。`mlb`と`ojt`はNeovimからも呼び出すので、対話シェル専用の設定から分離して`bin/`に置いている。
 - 提出前にDuneを介さずにコンパイルしたい場合は、問題ディレクトリ内で`mlc`を実行する。
