@@ -1,0 +1,42 @@
+FROM docker.io/library/ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV LANG=C.UTF-8
+ENV TERM=xterm-256color
+
+# Pythonの処理系と編集支援はUbuntuのパッケージを使う。gccとlibc6-devはTreesitterのパーサーをビルドするために必要。
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    gcc \
+    git \
+    libc6-dev \
+    pypy3 \
+    python3 \
+    python3-autopep8 \
+    python3-pyflakes \
+    python3-pylsp \
+    python3-venv \
+    ripgrep \
+    time \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY container/install/download /usr/local/bin/download
+COPY container/install/tools.sh container/install/oj-requirements.txt /opt/install/
+RUN /opt/install/tools.sh && install -d -o ubuntu -g ubuntu /work
+
+# Neovimの依存は設定の変更時に毎回取り直さず、検証済みの層を再利用する。
+USER ubuntu:ubuntu
+ENV HOME=/home/ubuntu
+COPY container/install/plugins.sh container/install/*.lock /opt/install/
+RUN /opt/install/plugins.sh python
+COPY --chown=ubuntu:ubuntu container/nvim/ /home/ubuntu/.config/nvim/
+COPY --chown=ubuntu:ubuntu python/container/config/nvim/ /home/ubuntu/.config/nvim/
+RUN nvim --headless "+if !empty(v:errmsg) | cquit | endif" "+qa!"
+
+COPY python/container/bin/ /usr/local/bin/
+COPY container/bashrc.sh /etc/atcoder-bashrc.sh
+RUN printf '\nsource /etc/atcoder-bashrc.sh\n' >> "$HOME/.bashrc"
+
+WORKDIR /work
+CMD ["bash"]
