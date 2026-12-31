@@ -20,10 +20,10 @@ vim.opt.updatetime = 250
 vim.opt.ignorecase = true
 vim.opt.smartcase = true
 
--- 標準のライトテーマは背景が薄いグレーなので、編集領域だけ白にする。
+-- カーソルの形はモードごとに保ち、色は端末でもテーマの Cursor に合わせる。
 vim.opt.background = "light"
-vim.cmd.colorscheme("default")
-vim.cmd("highlight Normal guibg=#ffffff")
+vim.cmd.colorscheme("catppuccin")
+vim.opt.guicursor:append("a:Cursor")
 
 -- 補完候補の表示中もカーソルを動かせるよう、矢印キーの補完用マッピングは経由しない。
 vim.keymap.set("i", "<C-f>", "<Right>")
