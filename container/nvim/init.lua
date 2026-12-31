@@ -30,6 +30,12 @@ vim.keymap.set("i", "<C-f>", "<Right>")
 vim.keymap.set("i", "<C-b>", "<Left>")
 vim.keymap.set("i", "<C-n>", "<Down>")
 vim.keymap.set("i", "<C-p>", "<Up>")
+vim.keymap.set("i", "<C-a>", "<Home>")
+vim.keymap.set("i", "<C-e>", "<End>")
+-- 行末では改行だけを削除する。行内の削除でもレジスタは上書きしない。
+vim.keymap.set("i", "<C-k>", function()
+  return vim.fn.col(".") == vim.fn.col("$") and "<Del>" or '<C-o>"_D'
+end, { expr = true })
 
 -- Plugins
 require("lazy").setup({
@@ -64,6 +70,8 @@ require("lazy").setup({
           end,
         },
         mapping = cmp.mapping.preset.insert({
+          -- Ctrl+e は補完中も行末への移動に使う。
+          ["<C-e>"] = cmp.config.disable,
           -- Ctrl+n/pは上下移動に使うため、補完候補の選択にはTabとShift+Tabを使う。
           ["<C-n>"] = cmp.config.disable,
           ["<C-p>"] = cmp.config.disable,
