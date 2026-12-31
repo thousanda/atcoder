@@ -71,6 +71,8 @@ nvim a/main.ml
 | --- | --- |
 | `Ctrl+f` / `Ctrl+b` | 右 / 左に1文字移動 |
 | `Ctrl+n` / `Ctrl+p` | 下 / 上に1行移動 |
+| `Ctrl+a` / `Ctrl+e` | 行頭 / 行末に移動 |
+| `Ctrl+k` | カーソル位置から行末まで削除。行末では次の行とつなげる |
 | `Ctrl+Space` | 補完候補を表示 |
 | `Tab` / `Shift+Tab` | 次 / 前の補完候補を選択 |
 | `Enter` | 補完候補を確定 |
