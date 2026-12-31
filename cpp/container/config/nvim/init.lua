@@ -27,17 +27,13 @@ vim.opt.updatetime = 250
 vim.opt.ignorecase = true
 vim.opt.smartcase = true
 
+-- カーソルの形はモードごとに保ち、色は端末でもテーマの Cursor に合わせる。
+vim.opt.background = "light"
+vim.cmd.colorscheme("catppuccin")
+vim.opt.guicursor:append("a:Cursor")
+
 -- Plugins
 require("lazy").setup({
-  {
-    "catppuccin/nvim",
-    name = "catppuccin",
-    priority = 1000,
-    config = function()
-      vim.cmd.colorscheme("catppuccin-mocha")
-    end,
-  },
-
   {
     "neovim/nvim-lspconfig",
     dependencies = { "hrsh7th/cmp-nvim-lsp" },
@@ -132,8 +128,7 @@ require("lazy").setup({
   {
     "nvim-lualine/lualine.nvim",
     config = function()
-      -- "auto" derives colors from the active colorscheme (catppuccin); avoids a
-      -- load-order notice when the explicit theme isn't ready yet.
+      -- ステータスラインの色もエディタの配色に合わせる。
       require("lualine").setup({ options = { theme = "auto" } })
     end,
   },
