@@ -1,0 +1,16 @@
+#!/bin/bash
+# Neovimから絶対パスで呼ばれても、解答と同じディレクトリのサンプルを使う。
+set -euo pipefail
+
+src="${1:-main.py}"
+cd -- "$(dirname -- "$src")"
+
+# 既存の解答でtests/を使っている場合にも対応し、両方あればojの標準を優先する。
+dir=test
+if [[ ! -d test && -d tests ]]; then
+    dir=tests
+fi
+
+# ojはコマンドをシェル経由で実行するため、処理系とファイル名を個別にエスケープする。
+program="$(basename -- "$src")"
+exec oj t -c "$(printf '%q %q' "${PYTHON:-python3}" "./$program")" -d "$dir"
