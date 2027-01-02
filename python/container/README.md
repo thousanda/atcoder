@@ -18,6 +18,7 @@ Docker、Podman、Apple Containerのいずれかをインストールし、ホ�
 
 ランタイムは`docker`、`podman`、`container`の順に探す。
 明示的に指定する場合は`./run.sh --runtime podman build`のように実行する。
+DockerとPodmanでは、`Ctrl+p`で即座に上の行へ移動できるように、デタッチキーを`Ctrl+]`の2回押しに変更している。
 環境設定を変更したら再度`./run.sh build`を実行する。
 キャッシュを使わずにビルドする場合は`./run.sh rebuild`を使う。
 
@@ -57,6 +58,7 @@ OCamlと同じライトテーマ「Catppuccin Latte」を使い、カーソル�
 | `Ctrl+f` / `Ctrl+b` | 右 / 左に1文字移動 |
 | `Ctrl+n` / `Ctrl+p` | 下 / 上に1行移動 |
 | `Ctrl+a` / `Ctrl+e` | 行頭 / 行末に移動 |
+| `Ctrl+d` / `Ctrl+h` | カーソルの右 / 左の1文字を削除 |
 | `Ctrl+k` | カーソル位置から行末まで削除。行末では次の行とつなげる |
 | `Ctrl+Space` | 補完候補を表示 |
 | `Tab` / `Shift+Tab` | 次 / 前の補完候補を選択 |
