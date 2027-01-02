@@ -18,8 +18,17 @@ Docker、Podman、Apple Containerのいずれかをインストールし、ホ�
 
 ランタイムは`docker`、`podman`、`container`の順に探す。
 明示的に指定する場合は`./run.sh --runtime podman build`のように実行する。
+DockerとPodmanでは、`Ctrl+p`で即座に上の行へ移動できるように、デタッチキーを`Ctrl+]`の2回押しに変更している。
 環境設定を変更したら再度`./run.sh build`を実行する。
 キャッシュを使わずにビルドする場合は`./run.sh rebuild`を使う。
+
+## 実行ユーザーと配布物の検証
+
+Neovimの設定と普段の作業には一般ユーザーの`ubuntu`を使う。
+Podmanではホストのファイルの所有者を変えずに編集できるように、`--userns=keep-id`でホストのユーザーをコンテナ内の`ubuntu` (UIDとGIDはともに1000) に対応付ける。
+
+Ubuntuのイメージをダイジェストで固定し、Neovim、プラグイン、パーサー、ojとその依存はビルド中にハッシュを検証してから導入する。
+更新時は[配布物の検証と更新方法](../../container/README.md)を参照する。
 
 ## 1問解く
 
@@ -28,6 +37,9 @@ Docker、Podman、Apple Containerのいずれかをインストールし、ホ�
 3. 解答を書いて`:w`で保存し、`<Space>ct`でコンパイルとサンプルテストを行う。
 4. ブラウザでAtCoderの提出画面に解答を貼り付ける。
 
+B問題に進むときはNeovimで`:!mkdir -p ../b`を実行し、`:e ../b/main.cpp`で開く。
+コンテナを起動し直す必要はない。
+
 サンプルは編集中のファイルと同じ階層の`test/`に保存する。
 テストには保存済みのファイルを使うため、解答を書き直すたびにサンプルを取得する必要はない。
 ログインが必要な問題などで取得できない場合は、ブラウザから入力例を`test/sample-1.in`、出力例を`test/sample-1.out`に保存する。
@@ -35,12 +47,22 @@ Docker、Podman、Apple Containerのいずれかをインストールし、ホ�
 
 ## Neovimの操作
 
+OCamlと同じライトテーマ「Catppuccin Latte」を使い、カーソルにもテーマの色を適用する。
+
 ### インサートモード
+
+補完候補を表示している間も、Emacsと同じキーでカーソルを移動できる。
 
 | キー | 操作 |
 | --- | --- |
+| `Ctrl+f` / `Ctrl+b` | 右 / 左に1文字移動 |
+| `Ctrl+n` / `Ctrl+p` | 下 / 上に1行移動 |
 | `Ctrl+a` / `Ctrl+e` | 行頭 / 行末に移動 |
+| `Ctrl+d` / `Ctrl+h` | カーソルの右 / 左の1文字を削除 |
 | `Ctrl+k` | カーソル位置から行末まで削除。行末では次の行とつなげる |
+| `Ctrl+Space` | 補完候補を表示 |
+| `Tab` / `Shift+Tab` | 次 / 前の補完候補を選択 |
+| `Enter` | 補完候補を確定 |
 
 ### ノーマルモード
 
@@ -50,6 +72,7 @@ Docker、Podman、Apple Containerのいずれかをインストールし、ホ�
 | `<Space>cc` | コンパイル |
 | `<Space>cr` | コンパイル済みのプログラムをターミナルで実行 |
 | `<Space>ct` | コンパイルしてサンプルをテスト |
+| `<Space>cf` | clangdで整形 |
 | `<Space>ff` | ファイルを検索 |
 | `<Space>fg` | ファイルの内容を検索 |
 | `gd` | 定義へ移動 |
@@ -59,7 +82,7 @@ Docker、Podman、Apple Containerのいずれかをインストールし、ホ�
 
 - コンテナには`cpp/`だけをマウントする。Gitの操作はホスト側で行う。
 - `CONTAINERFILE`でUbuntu 24.04にGCC、GDB、clangd、Neovim、online-judge-tools (oj) をインストールする。
-- `config/nvim/init.lua`で補完、ハイライト、キーバインドを設定する。使い捨てのコンテナで毎回ダウンロードせずに済むように、プラグインとTreesitterのパーサーはビルド時にインストールする。
+- Neovimの共通設定は[`container/nvim/init.lua`](../../container/nvim/init.lua)、C++用の設定は[`config/nvim/language.lua`](config/nvim/language.lua)にある。
 - g++とclangdは`../compile_flags.txt`を共有する。clangdはソースファイルの親ディレクトリをたどって設定を探すため、すべての解答に共通する`cpp/`直下に置く。
 - シェルでも`ojd <URL>`でサンプル取得、`cxx`でコンパイル、`ojt`でコンパイルとテストができる。`cxx`と`ojt`は引数を省略すると`main.cpp`を使う。
 - Neovimとシェルは共通の`bin/ojt`を使う。既存の解答にも対応するため、`test/`がなければ`tests/`を探す。
