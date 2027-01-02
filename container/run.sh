@@ -89,9 +89,14 @@ cmd_bash() {
         workdir="/work/$1"
     fi
 
+    local run_args=(-it --rm)
+    # 既定のデタッチキーでは次の入力までCtrl+pがコンテナに届かない。
+    if [[ "$RUNTIME" == docker || "$RUNTIME" == podman ]]; then
+        run_args+=(--detach-keys="ctrl-],ctrl-]")
+    fi
+
     # Podmanではホストの所有者をubuntuに対応付け、マウント元の権限を変えずに解答を編集する。
     # dockerがPodmanのラッパーになっている環境でも同じ設定を使う。
-    local run_args=(-it --rm)
     if [[ "$RUNTIME" == podman || ( "$RUNTIME" == docker && "$(docker --version)" == "podman version "* ) ]]; then
         run_args+=(--userns=keep-id:uid=1000,gid=1000)
     fi

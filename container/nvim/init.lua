@@ -32,6 +32,7 @@ vim.keymap.set("i", "<C-n>", "<Down>")
 vim.keymap.set("i", "<C-p>", "<Up>")
 vim.keymap.set("i", "<C-a>", "<Home>")
 vim.keymap.set("i", "<C-e>", "<End>")
+vim.keymap.set("i", "<C-d>", "<Del>")
 -- 行末では改行だけを削除する。行内の削除でもレジスタは上書きしない。
 vim.keymap.set("i", "<C-k>", function()
   return vim.fn.col(".") == vim.fn.col("$") and "<Del>" or '<C-o>"_D'
